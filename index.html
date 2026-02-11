@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
+    <title>Jarvis With YPs</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        jarvis: {
+                            bg: '#0f172a',
+                            panel: '#1e293b',
+                            accent: '#06b6d4',
+                            text: '#e2e8f0'
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'slide-in': 'slideIn 0.3s ease-out forwards',
+                        'fade-in': 'fadeIn 0.2s ease-out forwards',
+                    },
+                    keyframes: {
+                        slideIn: {
+                            '0%': { transform: 'translateX(-100%)' },
+                            '100%': { transform: 'translateX(0)' },
+                        },
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Critical Mobile Fixes */
+        body {
+            min-height: 100dvh;
+            height: 100dvh; /* Fallback */
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background-color: #0f172a;
+            color: #e2e8f0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* Code View Styling */
+        pre { counter-reset: line; }
+        .code-line::before {
+            counter-increment: line;
+            content: counter(line);
+            display: inline-block;
+            width: 2em;
+            margin-right: 1em;
+            color: #64748b;
+            text-align: right;
+        }
+
+        /* Animations */
+        .typing-dot { animation: typing 1.4s infinite ease-in-out both; }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+        
+        .mic-active {
+            box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.7);
+            animation: pulse-blue 1.5s infinite cubic-bezier(0.66, 0, 0, 1);
+        }
+        @keyframes pulse-blue {
+            to { box-shadow: 0 0 0 15px rgba(6, 182, 212, 0); }
+        }
+
+        /* Sidebar Transition */
+        #sidebar {
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        /* Glassmorphism for overlays */
+        .glass {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- SETTINGS MODAL -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden flex items-center justify-center glass fade-in">
+        <div class="bg-gray-800 p-6 rounded-xl border border-gray-700 w-11/12 max-w-md shadow-2xl relative">
+            <button onclick="toggleSettings()" class="absolute top-4 right-4 text-gray-400 hover:text-white">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+            <h2 class="text-xl font-bold text-white mb-4 flex items-center gap-2">
+                <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                System Configuration
+            </h2>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase mb-1">API Endpoint</label>
+                    <input type="text" id="apiUrlInput" class="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white text-sm focus:border-cyan-400 focus:outline-none" value="https://openrouter.ai/api/v1/chat/completions">
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase mb-1">API Key</label>
+                    <div class="relative">
+                        <input type="password" id="apiKeyInput" class="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white text-sm focus:border-cyan-400 focus:outline-none pr-8">
+                        <div class="absolute right-2 top-2 w-2 h-2 rounded-full bg-green-500 shadow-[0_0_5px_rgba(34,197,94,0.5)]"></div>
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Model ID</label>
+                    <input type="text" id="modelIdInput" class="w-full bg-gray-900 border border-gray-600 rounded p-2 text-white text-sm focus:border-cyan-400 focus:outline-none">
+                </div>
+            </div>
+            
+            <div class="mt-6 flex justify-end gap-2">
+                <button onclick="saveSettings()" class="w-full py-2 bg-gradient-to-r from-cyan-600 to-blue-600 text-white rounded font-medium hover:from-cyan-500 hover:to-blue-500 transition shadow-lg shadow-cyan-500/20">Save & Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP LAYOUT -->
+    <div class="flex flex-1 overflow-hidden relative">
+        
+        <!-- MOBILE SIDEBAR BACKDROP -->
+        <div id="sidebarBackdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-black/60 z-30 hidden md:hidden glass fade-in"></div>
+
+        <!-- SIDEBAR -->
+        <aside id="sidebar" class="fixed md:relative inset-y-0 left-0 w-72 bg-gray-900 border-r border-gray-800 flex flex-col z-40 transform -translate-x-full md:translate-x-0 shadow-2xl md:shadow-none">
+            <div class="p-4 border-b border-gray-800 flex justify-between items-center h-14">
+                <h1 class="text-xl font-bold text-white tracking-wider flex items-center gap-2">
+                    <span class="text-cyan-400 text-2xl animate-pulse">⦿</span> JARVIS
+                </h1>
+                <button onclick="toggleSidebar()" class="md:hidden text-gray-400 hover:text-white">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="p-4">
+                <button onclick="createNewProject()" class="w-full bg-blue-600 hover:bg-blue-500 text-white py-2.5 px-4 rounded-lg flex items-center justify-center gap-2 transition shadow-lg shadow-blue-500/20 font-medium active:scale-95 transform duration-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    New Project
+                </button>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto px-3 space-y-1 pb-4" id="projectList">
+                <!-- Project Items Generated Here -->
+            </div>
+            
+            <div class="p-4 border-t border-gray-800">
+                <div class="text-xs text-gray-500 flex justify-between items-center">
+                    <span>Status: Online</span>
+                    <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN AREA -->
+        <main class="flex-1 flex flex-col bg-gray-900 w-full relative min-w-0">
+            
+            <!-- HEADER -->
+            <header class="h-14 bg-gray-800 border-b border-gray-700 flex items-center justify-between px-4 flex-shrink-0 z-20 shadow-md">
+                <div class="flex items-center gap-3 overflow-hidden">
+                    <button onclick="toggleSidebar()" class="md:hidden p-1 rounded-md text-gray-400 hover:text-white hover:bg-gray-700 transition">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                    </button>
+                    <span id="currentProjectName" class="text-sm font-semibold text-gray-200 truncate">Initializing...</span>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="flex items-center bg-gray-900 rounded-lg p-1 border border-gray-700">
+                        <button onclick="setView('preview')" id="btnPreview" class="px-3 py-1 rounded text-xs font-medium text-white bg-gray-700 shadow-sm transition">Preview</button>
+                        <button onclick="setView('code')" id="btnCode" class="px-3 py-1 rounded text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800 transition">Code</button>
+                    </div>
+
+                    <div class="flex items-center border-l border-gray-700 pl-3 gap-2">
+                        <button onclick="downloadProject()" class="text-gray-400 hover:text-cyan-400 transition p-1" title="Download Code">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        </button>
+                        <button onclick="toggleSettings()" class="text-gray-400 hover:text-white transition p-1" title="Settings">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- WORKSPACE -->
+            <div class="flex-1 flex relative overflow-hidden bg-gray-950">
+                
+                <!-- CHAT PANE -->
+                <div id="chatContainer" class="absolute inset-0 z-0 bg-gray-900 md:relative md:w-1/3 md:border-r md:border-gray-800 flex flex-col transition-transform duration-300">
+                    <div id="chatHistory" class="flex-1 overflow-y-auto p-4 space-y-4 pb-20 md:pb-4">
+                        <!-- Chat Items -->
+                    </div>
+                </div>
+
+                <!-- PREVIEW/CODE PANE -->
+                <div id="displayContainer" class="absolute inset-0 z-10 bg-gray-900 md:relative md:w-2/3 flex flex-col transform translate-x-full md:translate-x-0 transition-transform duration-300 shadow-[-10px_0_20px_rgba(0,0,0,0.3)]">
+                    
+                    <!-- PREVIEW FRAME -->
+                    <div id="viewPreview" class="flex-1 w-full h-full bg-white relative">
+                        <iframe id="previewFrame" class="w-full h-full border-none" sandbox="allow-scripts allow-modals allow-forms"></iframe>
+                        <!-- Empty State -->
+                        <div id="emptyState" class="absolute inset-0 flex items-center justify-center bg-gray-900 text-gray-500 flex-col">
+                            <div class="w-20 h-20 bg-gray-800 rounded-full flex items-center justify-center mb-4">
+                                <svg class="w-10 h-10 text-cyan-500 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>
+                            </div>
+                            <p class="text-sm font-medium text-gray-400">Jarvis is ready to build.</p>
+                            <p class="text-xs text-gray-600 mt-1">Try "Create a portfolio website"</p>
+                        </div>
+                    </div>
+
+                    <!-- CODE VIEW -->
+                    <div id="viewCode" class="flex-1 w-full h-full bg-[#0d1117] hidden overflow-auto p-4 text-xs font-mono">
+                        <pre class="text-gray-300 whitespace-pre-wrap"><code id="codeDisplay"></code></pre>
+                    </div>
+
+                    <!-- Mobile floating toggle -->
+                    <button onclick="toggleChatMobile()" class="md:hidden absolute bottom-6 right-6 bg-cyan-600 p-3 rounded-full text-white shadow-lg shadow-cyan-600/40 z-20 hover:scale-105 transition active:scale-95">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- INPUT AREA -->
+            <footer class="bg-gray-800 border-t border-gray-700 p-3 flex-shrink-0 z-20">
+                <div class="max-w-4xl mx-auto flex items-end gap-2 relative">
+                    <div class="flex-1 bg-gray-900 rounded-2xl border border-gray-600 focus-within:border-cyan-500 focus-within:ring-1 focus-within:ring-cyan-500/50 transition flex items-center shadow-inner">
+                        <textarea id="promptInput" rows="1" class="w-full bg-transparent text-white p-3.5 max-h-32 focus:outline-none resize-none text-sm placeholder-gray-500 leading-relaxed" placeholder="Describe your website (Hindi/English)..."></textarea>
+                    </div>
+                    
+                    <button id="micBtn" class="p-3.5 rounded-full bg-gray-700 text-cyan-400 hover:bg-gray-600 transition flex-shrink-0 relative overflow-hidden group">
+                        <svg class="w-5 h-5 relative z-10 group-hover:scale-110 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+                    </button>
+
+                    <button id="sendBtn" class="p-3.5 rounded-full bg-gradient-to-r from-cyan-600 to-blue-600 text-white hover:from-cyan-500 hover:to-blue-500 transition flex-shrink-0 shadow-lg shadow-cyan-500/20 active:scale-95">
+                        <svg class="w-5 h-5 transform rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                    </button>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- CONSTANTS & CONFIG ---
+        const DEFAULT_API_URL = "https://openrouter.ai/api/v1/chat/completions";
+        // Using the user requested model and Key
+        const DEFAULT_MODEL = "deepseek/deepseek-r1-0528:free"; 
+        const DEFAULT_KEY = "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";
+        
+        const SYSTEM_PROMPT = "You are Jarvis, an elite AI Web Architect. You understand Hindi, English, and Hinglish. Your Goal: Create stunning, modern, single-file HTML websites with embedded Tailwind CSS and JS.\n\nRULES:\n1. Output ONLY the raw HTML code. Do NOT wrap in markdown code blocks (no ```html).\n2. Do NOT provide explanations.\n3. If modifying, return the FULL updated HTML code.\n4. Design must be responsive and visually beautiful (Dark mode preferred).\n5. Use placeholder images from unsplash source if needed.";
+
+        // --- STATE ---
+        let state = {
+            projects: [],
+            currentProjectId: null,
+            settings: {
+                apiUrl: DEFAULT_API_URL,
+                apiKey: DEFAULT_KEY,
+                model: DEFAULT_MODEL
+            },
+            isListening: false,
+            isLoading: false
+        };
+
+        // --- DOM ELEMENTS ---
+        const els = {
+            previewFrame: document.getElementById('previewFrame'),
+            codeDisplay: document.getElementById('codeDisplay'),
+            promptInput: document.getElementById('promptInput'),
+            chatHistory: document.getElementById('chatHistory'),
+            projectList: document.getElementById('projectList'),
+            settingsModal: document.getElementById('settingsModal'),
+            apiUrlInput: document.getElementById('apiUrlInput'),
+            apiKeyInput: document.getElementById('apiKeyInput'),
+            modelIdInput: document.getElementById('modelIdInput'),
+            currentProjectName: document.getElementById('currentProjectName'),
+            viewPreview: document.getElementById('viewPreview'),
+            viewCode: document.getElementById('viewCode'),
+            emptyState: document.getElementById('emptyState'),
+            micBtn: document.getElementById('micBtn'),
+            sendBtn: document.getElementById('sendBtn'),
+            sidebar: document.getElementById('sidebar'),
+            sidebarBackdrop: document.getElementById('sidebarBackdrop'),
+            chatContainer: document.getElementById('chatContainer'),
+            displayContainer: document.getElementById('displayContainer'),
+            btnPreview: document.getElementById('btnPreview'),
+            btnCode: document.getElementById('btnCode')
+        };
+
+        // --- INIT ---
+        function init() {
+            loadFromStorage();
+            
+            // First time load: Ensure API Key is set if storage was empty
+            if (!state.settings.apiKey) state.settings.apiKey = DEFAULT_KEY;
+            // Force update to correct model if it was set to the old one or is missing
+            if (!state.settings.model || state.settings.model === "deepseek/deepseek-r1:free") {
+                state.settings.model = DEFAULT_MODEL;
+            }
+
+            renderProjectList();
+            
+            if (state.projects.length === 0) {
+                createNewProject();
+            } else {
+                loadProject(state.projects[0].id);
+            }
+            
+            // Auto-resize textarea
+            els.promptInput.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+            
+            // Listeners
+            els.micBtn.addEventListener('click', toggleMic);
+            els.sendBtn.addEventListener('click', handleSend);
+            
+            // Enter key to send (Shift+Enter for new line)
+            els.promptInput.addEventListener('keydown', (e) => {
+                if(e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend();
+                }
+            });
+        }
+
+        // --- SIDEBAR LOGIC (FIXED) ---
+        window.toggleSidebar = () => {
+            const isClosed = els.sidebar.classList.contains('-translate-x-full');
+            
+            if (isClosed) {
+                // Open Sidebar
+                els.sidebar.classList.remove('-translate-x-full');
+                els.sidebarBackdrop.classList.remove('hidden');
+            } else {
+                // Close Sidebar
+                els.sidebar.classList.add('-translate-x-full');
+                els.sidebarBackdrop.classList.add('hidden');
+            }
+        };
+
+        // --- STORAGE ---
+        function saveToStorage() {
+            localStorage.setItem('jarvis_data_v2', JSON.stringify({
+                projects: state.projects,
+                settings: state.settings
+            }));
+        }
+
+        function loadFromStorage() {
+            const data = localStorage.getItem('jarvis_data_v2');
+            if (data) {
+                const parsed = JSON.parse(data);
+                state.projects = parsed.projects || [];
+                state.settings = { ...state.settings, ...(parsed.settings || {}) };
+                
+                // AUTO FIX: If user has old model stored, update to correct one
+                if (state.settings.model === "deepseek/deepseek-r1:free") {
+                    state.settings.model = DEFAULT_MODEL;
+                }
+            }
+            // Sync UI
+            els.apiUrlInput.value = state.settings.apiUrl;
+            els.apiKeyInput.value = state.settings.apiKey;
+            els.modelIdInput.value = state.settings.model;
+        }
+
+        // --- PROJECT LOGIC ---
+        function createNewProject() {
+            const newId = Date.now().toString();
+            const newProject = {
+                id: newId,
+                name: `Project ${state.projects.length + 1}`,
+                html: '',
+                chatHistory: []
+            };
+            state.projects.unshift(newProject);
+            saveToStorage();
+            renderProjectList();
+            loadProject(newId);
+            
+            // Auto close sidebar on mobile
+            if(window.innerWidth < 768) {
+                els.sidebar.classList.add('-translate-x-full');
+                els.sidebarBackdrop.classList.add('hidden');
+            }
+        }
+
+        function loadProject(id) {
+            state.currentProjectId = id;
+            const project = state.projects.find(p => p.id === id);
+            if (!project) return;
+
+            els.currentProjectName.innerText = project.name;
+            
+            // Reset Chat UI
+            els.chatHistory.innerHTML = '';
+            
+            // Welcome Message
+            if (project.chatHistory.length === 0) {
+                addMessageToUI('ai', 'Hello sir. I am Jarvis. Ready to build.', false);
+            }
+            
+            // Load History
+            project.chatHistory.forEach(msg => {
+                if(msg.role !== 'system') {
+                    addMessageToUI(msg.role === 'user' ? 'user' : 'ai', msg.content, false);
+                }
+            });
+
+            // Update Preview
+            updatePreview(project.html);
+            renderProjectList();
+        }
+
+        function renderProjectList() {
+            els.projectList.innerHTML = '';
+            state.projects.forEach(p => {
+                const div = document.createElement('div');
+                const isActive = p.id === state.currentProjectId;
+                div.className = `p-3 rounded-lg cursor-pointer flex items-center justify-between group transition duration-200 ${isActive ? 'bg-gradient-to-r from-gray-800 to-gray-800/50 border border-gray-700' : 'hover:bg-gray-800/50 border border-transparent'}`;
+                div.onclick = () => loadProject(p.id);
+                div.innerHTML = `
+                    <div class="flex items-center gap-3 overflow-hidden">
+                        <div class="w-2.5 h-2.5 rounded-full flex-shrink-0 ${isActive ? 'bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.6)]' : 'bg-gray-600'}"></div>
+                        <span class="text-sm text-gray-300 truncate font-medium">${p.name}</span>
+                    </div>
+                    <button onclick="event.stopPropagation(); deleteProject('${p.id}')" class="text-gray-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition p-1">
+                        &times;
+                    </button>
+                `;
+                els.projectList.appendChild(div);
+            });
+        }
+
+        function deleteProject(id) {
+            if(!confirm("Delete this project?")) return;
+            state.projects = state.projects.filter(p => p.id !== id);
+            if(state.projects.length === 0) {
+                // If deleting last project, create a new one immediately
+                createNewProject();
+            } else {
+                saveToStorage();
+                if(state.currentProjectId === id) loadProject(state.projects[0].id);
+                else renderProjectList();
+            }
+        }
+
+        // --- VIEW CONTROLS ---
+        function setView(view) {
+            if (view === 'preview') {
+                els.viewPreview.classList.remove('hidden');
+                els.viewCode.classList.add('hidden');
+                els.btnPreview.classList.replace('text-gray-400', 'text-white');
+                els.btnPreview.classList.replace('bg-transparent', 'bg-gray-700');
+                els.btnPreview.classList.add('shadow-sm');
+                els.btnCode.classList.replace('text-white', 'text-gray-400');
+                els.btnCode.classList.replace('bg-gray-700', 'bg-transparent');
+                els.btnCode.classList.remove('shadow-sm');
+            } else {
+                els.viewPreview.classList.add('hidden');
+                els.viewCode.classList.remove('hidden');
+                els.btnCode.classList.replace('text-gray-400', 'text-white');
+                els.btnCode.classList.replace('bg-transparent', 'bg-gray-700');
+                els.btnCode.classList.add('shadow-sm');
+                els.btnPreview.classList.replace('text-white', 'text-gray-400');
+                els.btnPreview.classList.replace('bg-gray-700', 'bg-transparent');
+                els.btnPreview.classList.remove('shadow-sm');
+            }
+            
+            // Mobile: Show Display
+            if (window.innerWidth < 768) {
+                els.chatContainer.classList.add('-translate-x-full');
+                els.displayContainer.classList.remove('translate-x-full');
+            }
+        }
+        
+        function toggleChatMobile() {
+            const isChatVisible = !els.chatContainer.classList.contains('-translate-x-full');
+            if (isChatVisible) {
+                els.chatContainer.classList.add('-translate-x-full');
+                els.displayContainer.classList.remove('translate-x-full');
+            } else {
+                els.chatContainer.classList.remove('-translate-x-full');
+                els.displayContainer.classList.add('translate-x-full');
+            }
+        }
+
+        // --- SETTINGS ---
+        function toggleSettings() {
+            els.settingsModal.classList.toggle('hidden');
+        }
+
+        function saveSettings() {
+            state.settings.apiUrl = els.apiUrlInput.value.trim();
+            state.settings.apiKey = els.apiKeyInput.value.trim();
+            state.settings.model = els.modelIdInput.value.trim();
+            saveToStorage();
+            toggleSettings();
+            speak("System configured.");
+        }
+
+        function downloadProject() {
+            const project = state.projects.find(p => p.id === state.currentProjectId);
+            if (!project || !project.html) return alert("Nothing to download.");
+            
+            const blob = new Blob([project.html], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `jarvis_site_${Date.now()}.html`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // --- CHAT SYSTEM ---
+        function addMessageToUI(role, text, animate = true) {
+            const div = document.createElement('div');
+            div.className = "flex gap-3 fade-in group";
+            
+            const isUser = role === 'user';
+            
+            let content = text.replace(/<br>/g, '\n').replace(/\n/g, '<br>');
+            // Basic formatting for user readability
+            if (content.includes('[Code Updated]')) {
+                content = `<span class="text-green-400 font-mono text-xs border border-green-500/30 bg-green-500/10 px-2 py-1 rounded">✓ Code Updated</span>` + content.replace('[Code Updated]', '');
+            }
+
+            div.innerHTML = `
+                <div class="w-8 h-8 rounded-full ${isUser ? 'bg-gray-700' : 'bg-cyan-900/40 text-cyan-400 border border-cyan-500/30'} flex items-center justify-center flex-shrink-0 text-xs font-bold shadow-sm">
+                    ${isUser ? 'U' : 'AI'}
+                </div>
+                <div class="bg-gray-800/80 p-3.5 rounded-2xl ${isUser ? 'rounded-tr-none border-gray-600' : 'rounded-tl-none border-gray-700'} border text-sm text-gray-200 max-w-[90%] shadow-sm backdrop-blur-sm">
+                    <p class="leading-relaxed">${content}</p>
+                </div>
+            `;
+            els.chatHistory.appendChild(div);
+            // Smooth scroll to bottom
+            requestAnimationFrame(() => {
+                els.chatHistory.scrollTo({ top: els.chatHistory.scrollHeight, behavior: 'smooth' });
+            });
+            
+            if (role === 'ai' && animate) {
+                speak(text);
+            }
+        }
+
+        async function handleSend() {
+            if (state.isLoading) return;
+            const text = els.promptInput.value.trim();
+            if (!text) return;
+            
+            // Auto-check key
+            if (!state.settings.apiKey) {
+                toggleSettings();
+                return;
+            }
+
+            // UI
+            els.promptInput.value = '';
+            els.promptInput.style.height = 'auto';
+            addMessageToUI('user', text);
+            
+            // Loading
+            state.isLoading = true;
+            const loadingDiv = document.createElement('div');
+            loadingDiv.id = 'loadingIndicator';
+            loadingDiv.className = 'flex gap-3 ml-11 mb-4';
+            loadingDiv.innerHTML = `<div class="bg-gray-800/50 px-4 py-3 rounded-xl rounded-tl-none border border-gray-700/50 flex gap-1.5 items-center"><div class="w-1.5 h-1.5 bg-cyan-500 rounded-full typing-dot"></div><div class="w-1.5 h-1.5 bg-cyan-500 rounded-full typing-dot"></div><div class="w-1.5 h-1.5 bg-cyan-500 rounded-full typing-dot"></div></div>`;
+            els.chatHistory.appendChild(loadingDiv);
+            els.chatHistory.scrollTop = els.chatHistory.scrollHeight;
+
+            // Logic
+            const project = state.projects.find(p => p.id === state.currentProjectId);
+            project.chatHistory.push({ role: 'user', content: text });
+
+            // Context: Send last 6 messages to save tokens/cost, plus system prompt
+            const recentHistory = project.chatHistory.slice(-6); 
+            // Add current HTML context if exists so AI knows what to edit
+            let systemContext = SYSTEM_PROMPT;
+            if(project.html) {
+                systemContext += `\n\nCURRENT HTML CODE:\n${project.html}`;
+            }
+
+            const messages = [
+                { role: 'system', content: systemContext },
+                ...recentHistory
+            ];
+
+            try {
+                const response = await fetch(state.settings.apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${state.settings.apiKey}`,
+                        'Content-Type': 'application/json',
+                        'HTTP-Referer': window.location.href,
+                        'X-Title': 'Jarvis Builder'
+                    },
+                    body: JSON.stringify({
+                        model: state.settings.model,
+                        messages: messages,
+                        temperature: 0.7
+                    })
+                });
+
+                const rawText = await response.text();
+                
+                if (!response.ok) {
+                    let msg = "Connection Failed";
+                    try { msg = JSON.parse(rawText).error.message; } catch(e) {}
+                    throw new Error(msg);
+                }
+
+                const json = JSON.parse(rawText);
+                const aiContent = json.choices?.[0]?.message?.content || "No response.";
+                
+                // Process Response
+                let htmlCode = extractHtml(aiContent);
+                let displayText = aiContent;
+
+                // Strip big code blocks from display text to keep chat clean
+                displayText = displayText.replace(/```html[\s\S]*?```/g, '[Code Updated]');
+                displayText = displayText.replace(/<html[\s\S]*<\/html>/i, '[Code Updated]');
+
+                if (htmlCode) {
+                    project.html = htmlCode;
+                    updatePreview(htmlCode);
+                    // Mobile: Switch to preview
+                    if(window.innerWidth < 768) setView('preview');
+                    if(displayText.trim() === '[Code Updated]') displayText = "I've updated the design for you.";
+                }
+
+                document.getElementById('loadingIndicator').remove();
+                addMessageToUI('ai', displayText);
+                
+                // Save full response to history for context
+                project.chatHistory.push({ role: 'assistant', content: aiContent });
+                saveToStorage();
+
+            } catch (err) {
+                document.getElementById('loadingIndicator')?.remove();
+                addMessageToUI('ai', `Error: ${err.message}`, false);
+                console.error(err);
+            } finally {
+                state.isLoading = false;
+            }
+        }
+
+        function extractHtml(text) {
+            // Priority 1: Markdown block
+            const codeBlock = text.match(/```html([\s\S]*?)```/i);
+            if (codeBlock) return codeBlock[1];
+            
+            // Priority 2: Raw HTML tag
+            const htmlTag = text.match(/<html([\s\S]*)<\/html>/i);
+            if (htmlTag) return htmlTag[0];
+
+            // Priority 3: Doctype
+            if (text.trim().startsWith('<!DOCTYPE')) return text;
+
+            return null;
+        }
+
+        function updatePreview(html) {
+            if (!html) return;
+            els.emptyState.classList.add('hidden');
+            els.previewFrame.srcdoc = html;
+            els.codeDisplay.textContent = html;
+        }
+
+        // --- SPEECH ---
+        function speak(text) {
+            if (!window.speechSynthesis) return;
+            window.speechSynthesis.cancel();
+            
+            // Strip code/tags
+            let clean = text.replace(/<[^>]*>/g, '').replace(/\[Code Updated\]/g, 'Code updated.').substring(0, 150); // Limit length
+            
+            const u = new SpeechSynthesisUtterance(clean);
+            const voices = window.speechSynthesis.getVoices();
+            // Prefer Google US or local
+            u.voice = voices.find(v => v.name.includes('Google US')) || voices[0];
+            u.rate = 1.1; 
+            window.speechSynthesis.speak(u);
+        }
+
+        let recognition;
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SR();
+            recognition.continuous = false;
+            recognition.lang = 'en-IN'; // Good for Hinglish
+            
+            recognition.onstart = () => {
+                state.isListening = true;
+                els.micBtn.classList.add('mic-active');
+                els.micBtn.classList.replace('text-cyan-400', 'text-white');
+                els.promptInput.placeholder = "Listening...";
+            };
+            
+            recognition.onend = () => {
+                state.isListening = false;
+                els.micBtn.classList.remove('mic-active');
+                els.micBtn.classList.replace('text-white', 'text-cyan-400');
+                els.promptInput.placeholder = "Describe your website...";
+            };
+            
+            recognition.onresult = (e) => {
+                const t = e.results[0][0].transcript;
+                els.promptInput.value = t;
+                handleSend();
+            };
+        }
+
+        function toggleMic() {
+            if(!recognition) return alert("Voice not supported.");
+            if(state.isListening) recognition.stop();
+            else recognition.start();
+        }
+
+        // Boot
+        window.addEventListener('DOMContentLoaded', init);
+        window.speechSynthesis.onvoiceschanged = () => {}; // preload voices
+
+    </script>
+</body>
+</html>
